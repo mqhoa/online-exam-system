@@ -23,7 +23,7 @@ Ví dụ: thao tác student lưu đáp án đi từ `StudentExamRoom.saveAnswer`
 | `common/SecurityConfig.java` | `passwordEncoder()` | Tạo BCrypt encoder. |
 | | `daoAuthenticationProvider(...)` | Nối `UserRepository` và BCrypt để xác minh credential. |
 | | `authenticationManager(...)` | Cung cấp provider cho `AuthService`. |
-| | `apiSecurity(...)` | Cấu hình session, CSRF, public auth routes và bắt đăng nhập cho API còn lại. |
+| | `apiSecurity(...)` | Cấu hình session, CSRF, public auth routes và bắt đăng nhập cho API còn lại. |5
 | `common/ApiExceptionHandler.java` | `handleBadRequest`, `handleNotFound`, `handleForbidden`, `handleConflict`, `handleIntegrityConflict` | Chuyển exception/constraint thành status + JSON `{error}`. |
 | `common/InvalidRequestException.java` | constructor | Báo validation/quy tắc nghiệp vụ không hợp lệ. |
 | `common/ForbiddenOperationException.java` | constructor | Báo không đủ quyền. |

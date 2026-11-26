@@ -28,6 +28,10 @@ public class ExamController {
     public ExamView publish(@PathVariable long id,Authentication auth) { return service.changeStatus(id,"PUBLISHED",auth); }
     @PostMapping("/exams/{id}/close")
     public ExamView close(@PathVariable long id,Authentication auth) { return service.changeStatus(id,"CLOSED",auth); }
+    @PostMapping("/exams/{id}/reopen")
+    public ExamView reopen(@PathVariable long id,Authentication auth) { return service.changeStatus(id,"PUBLISHED",auth); }
+    @PostMapping("/exams/{id}/draft")
+    public ExamView draft(@PathVariable long id,Authentication auth) { return service.changeStatus(id,"DRAFT",auth); }
     @PostMapping("/exams/{id}/attempts")
     public AttemptView start(@PathVariable long id,@RequestBody PinRequest request,Authentication auth) { return service.start(id,request.pin(),auth); }
     @GetMapping("/attempts/{id}")

@@ -1,6 +1,6 @@
 
 # 1. Tổng quan đề tài
-> **Ghi chú cập nhật:** Đây là đặc tả nền/phạm vi gốc. Trạng thái as-built, hợp đồng API và quyết định kiến trúc hiện tại xem `docs/README.md`, `docs/presentation/defense-guide.md`, `docs/architecture/system-design.md` và `docs/api/api-spec.md`. Các mục dưới đây có chỗ là yêu cầu/kế hoạch, không phải tất cả đều đã triển khai.
+
 ## 1.1. Tên đề tài
 XÂY DỰNG HỆ THỐNG THI TRỰC TUYẾN HỖ TRỢ QUẢN LÝ NGÂN HÀNG CÂU HỎI, TỔ CHỨC KỲ THI VÀ TỰ ĐỘNG CHẤM ĐIỂM
 
@@ -112,8 +112,24 @@ erDiagram
         varchar full_name
         varchar email
         enum role
+        date date_of_birth
         boolean enabled
         datetime created_at
+    }
+
+    CLASSES {
+        bigint id PK
+        varchar code UK
+        varchar name
+        text description
+        boolean enabled
+        datetime created_at
+    }
+
+    STUDENT_CLASSES {
+        bigint student_id PK,FK
+        bigint class_id PK,FK
+        datetime assigned_at
     }
 
     SUBJECTS {
@@ -122,6 +138,7 @@ erDiagram
         varchar name
         text description
         boolean enabled
+        datetime created_at
     }
 
     TEACHER_GROUPS {
@@ -136,13 +153,15 @@ erDiagram
     TEACHER_GROUP_MEMBERS {
         bigint group_id PK,FK
         bigint teacher_id PK,FK
+        datetime assigned_at
     }
 
     QUESTIONS {
         bigint id PK
-        bigint group_id FK
+        bigint teacher_group_id FK
         text content
-        enum type
+        enum question_type
+        varchar difficulty
         text explanation
         bigint created_by FK
         datetime created_at
@@ -154,6 +173,7 @@ erDiagram
         bigint question_id FK
         text content
         boolean is_correct
+        int option_order
     }
 
     EXAMS {
@@ -168,6 +188,7 @@ erDiagram
         varchar pin
         enum status
         datetime created_at
+        datetime updated_at
     }
 
     EXAM_QUESTIONS {
@@ -202,10 +223,19 @@ erDiagram
         bigint option_id PK,FK
     }
 
+    EXAM_PIN_ATTEMPTS {
+        bigint exam_id PK,FK
+        bigint student_id PK,FK
+        int failed_attempts
+        datetime locked_until
+    }
+
     AI_GENERATION_JOBS {
         bigint id PK
         bigint teacher_id FK
+        bigint group_id FK
         varchar file_path
+        varchar original_filename
         enum status
         text result
         text error_message
@@ -213,7 +243,32 @@ erDiagram
         datetime completed_at
     }
 
-    SUBJECTS ||--o{ TEACHER_GROUPS : has
+    PASSWORD_RESET_TOKENS {
+        bigint id PK
+        bigint user_id FK
+        char token_hash UK
+        datetime created_at
+        datetime expires_at
+        datetime used_at
+    }
+
+    FLYWAY_SCHEMA_HISTORY {
+        int installed_rank PK
+        varchar version
+        varchar description
+        varchar type
+        varchar script
+        int checksum
+        varchar installed_by
+        datetime installed_on
+        int execution_time
+        boolean success
+    }
+
+    USERS ||--o{ STUDENT_CLASSES : enrolled
+    CLASSES ||--o{ STUDENT_CLASSES : contains
+
+    SUBJECTS ||--o{ TEACHER_GROUPS : organizes
     TEACHER_GROUPS ||--o{ TEACHER_GROUP_MEMBERS : contains
     USERS ||--o{ TEACHER_GROUP_MEMBERS : joins
 
@@ -233,18 +288,28 @@ erDiagram
     EXAM_ANSWERS ||--o{ EXAM_ANSWER_OPTIONS : selects
     OPTIONS ||--o{ EXAM_ANSWER_OPTIONS : selected
 
-    USERS ||--o{ AI_GENERATION_JOBS : creates
+    USERS ||--o{ EXAM_PIN_ATTEMPTS : enters_pin
+    EXAMS ||--o{ EXAM_PIN_ATTEMPTS : tracks_pin
+
+    USERS ||--o{ AI_GENERATION_JOBS : requests
+    TEACHER_GROUPS ||--o{ AI_GENERATION_JOBS : target_group
+
+    USERS ||--o{ PASSWORD_RESET_TOKENS : recovery_tokens
 ```
 
 ### Ràng buộc bổ sung
 - UNIQUE (exam_id, student_id) trên EXAM_ATTEMPTS: mỗi sinh viên một attempt cho mỗi kỳ thi, nền tảng cho start/resume idempotent.
 - UNIQUE (attempt_id, question_id) trên EXAM_ANSWERS: nền tảng cho upsert autosave.
+- UNIQUE (student_id, class_id) trên STUDENT_CLASSES: một sinh viên chỉ gán vào một lớp một lần.
+- UNIQUE (exam_id, student_id) trên EXAM_PIN_ATTEMPTS: đếm sai mã PIN theo từng cặp sinh viên và kỳ thi, khóa 10 phút sau 5 lần nhập sai liên tiếp.
+- UNIQUE (token_hash) trên PASSWORD_RESET_TOKENS: lưu chuỗi SHA-256 digest của mã đặt lại mật khẩu, chỉ sử dụng một lần và hết hạn sau 30 phút.
 - Short Answer: đáp án chấp nhận được lưu trong OPTIONS với is_correct = true (mỗi dòng một đáp án).
 - Tầng service kiểm tra: câu hỏi thêm vào kỳ thi phải cùng group_id với kỳ thi.
 - Tầng service kiểm tra: câu hỏi đang thuộc kỳ thi PUBLISHED/CLOSED không được sửa hoặc xóa.
 - Giá trị enum:
   - users.role: ADMIN, TEACHER, STUDENT
-  - questions.type: SINGLE_CHOICE, MULTIPLE_CHOICE, SHORT_ANSWER
+  - questions.question_type: SINGLE_CHOICE, MULTIPLE_CHOICE, SHORT_ANSWER
+  - questions.difficulty: EASY, MEDIUM, HARD
   - exams.status: DRAFT, PUBLISHED, CLOSED
   - exam_attempts.status: IN_PROGRESS, SUBMITTED, AUTO_SUBMITTED
   - ai_generation_jobs.status: PENDING, PROCESSING, COMPLETED, FAILED

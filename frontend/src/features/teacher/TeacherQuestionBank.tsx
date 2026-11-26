@@ -27,8 +27,16 @@ export function TeacherQuestionBank() {
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const importInput=useRef<HTMLInputElement>(null)
 
-  useEffect(() => { examApi.groups().then((items) => { setGroups(items); if (items[0]) setFormGroupId(items[0].id) })
-    .catch((error: unknown) => alert(error instanceof Error ? error.message : 'Không tải được nhóm')) }, [])
+  useEffect(() => { 
+    examApi.groups().then((items) => { 
+      setGroups(items)
+      if (items[0]) {
+        setFormGroupId(items[0].id)
+        setSelectedGroup(items[0].id)
+      }
+    })
+    .catch((error: unknown) => alert(error instanceof Error ? error.message : 'Không tải được nhóm')) 
+  }, [])
 
   useEffect(() => {
     if (!groups.length) return
@@ -50,7 +58,8 @@ export function TeacherQuestionBank() {
   async function importExcel(file:File){
     if(selectedGroup===0)throw new Error('Chọn một nhóm giảng viên trước khi import câu hỏi')
     const result=await questionExcelApi.import(selectedGroup,file)
-    await refreshQuestions();showToast(`Đã import ${result.importedCount} câu hỏi vào nhóm.`)
+    await refreshQuestions()
+    showToast(`Đã import thành công ${result.importedCount} câu hỏi mới (đã tự động lọc câu trùng lặp).`)
   }
 
   async function downloadQuestions(){
@@ -231,9 +240,42 @@ export function TeacherQuestionBank() {
 
         <div className="action-buttons-group">
           <input ref={importInput} type="file" accept=".xlsx,.xls" hidden onChange={(event)=>{const file=event.target.files?.[0];if(file)void importExcel(file).catch((error:unknown)=>alert(error instanceof Error?error.message:'Import thất bại'));event.currentTarget.value=''}} />
-          <button type="button" className="action-btn btn-green-action" disabled={selectedGroup===0} onClick={()=>importInput.current?.click()}>Import Excel</button>
-          <button type="button" className="action-btn btn-yellow-action" onClick={()=>void questionExcelApi.template().catch((error:unknown)=>alert(error instanceof Error?error.message:'Không tải được mẫu'))}>Tải mẫu Excel</button>
-          <button type="button" className="action-btn btn-secondary" disabled={selectedGroup===0} onClick={()=>void downloadQuestions()}>Export Excel</button>
+          <button
+            type="button"
+            className="action-btn btn-green-action"
+            title={selectedGroup === 0 ? 'Vui lòng chọn nhóm môn học ở bộ lọc bên dưới để import' : 'Import câu hỏi từ file Excel'}
+            onClick={() => {
+              if (selectedGroup === 0) {
+                alert('Vui lòng chọn một nhóm bộ môn ở bộ lọc bên dưới trước khi Import câu hỏi!')
+                return
+              }
+              importInput.current?.click()
+            }}
+          >
+            Import Excel
+          </button>
+          <button
+            type="button"
+            className="action-btn btn-yellow-action"
+            title="Tải file mẫu Excel chuẩn để soạn câu hỏi"
+            onClick={() => void questionExcelApi.template().catch((error: unknown) => alert(error instanceof Error ? error.message : 'Không tải được mẫu'))}
+          >
+            Tải mẫu Excel
+          </button>
+          <button
+            type="button"
+            className="action-btn btn-secondary"
+            title={selectedGroup === 0 ? 'Vui lòng chọn nhóm môn học ở bộ lọc bên dưới để xuất câu hỏi' : 'Xuất danh sách câu hỏi ra file Excel'}
+            onClick={() => {
+              if (selectedGroup === 0) {
+                alert('Vui lòng chọn một nhóm bộ môn ở bộ lọc bên dưới trước khi Export câu hỏi!')
+                return
+              }
+              void downloadQuestions()
+            }}
+          >
+            Export Excel
+          </button>
           <button type="button" className="action-btn btn-teal-action" onClick={handleOpenAdd}>
             <span className="btn-icon">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">

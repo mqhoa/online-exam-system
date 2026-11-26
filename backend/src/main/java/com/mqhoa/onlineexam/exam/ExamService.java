@@ -53,7 +53,12 @@ public class ExamService {
     public ExamView update(long id, ExamRequest r, Authentication auth) {
         Actor a=actor(auth); requireRole(a,"TEACHER","ADMIN"); ExamRow old=examRow(id);
         requireExamEditor(a,old);
-        if(!"DRAFT".equals(old.status())) throw new InvalidRequestException("Only draft exams can be edited");
+        if(!"DRAFT".equals(old.status())) {
+            Integer attempts = jdbc.queryForObject("SELECT count(*) FROM exam_attempts WHERE exam_id=? AND status IN ('SUBMITTED', 'AUTO_SUBMITTED')", Integer.class, id);
+            if(attempts != null && attempts > 0) {
+                throw new InvalidRequestException("Không thể chỉnh sửa kỳ thi vì đã có sinh viên nộp bài thi");
+            }
+        }
         if ("TEACHER".equals(a.role()) && !member(a.id(),r.teacherGroupId())) throw new ForbiddenOperationException("Teacher is not assigned to the selected group");
         if (!r.endTime().isAfter(r.startTime())) throw new InvalidRequestException("Exam end time must be after start time");
         validateQuestions(r.teacherGroupId(),r.questions());
@@ -73,8 +78,27 @@ public class ExamService {
     @Transactional
     public ExamView changeStatus(long id,String status,Authentication auth) {
         Actor a=actor(auth); requireRole(a,"TEACHER","ADMIN"); ExamRow row=examRow(id); requireExamEditor(a,row);
-        if("PUBLISHED".equals(status) && !"DRAFT".equals(row.status())) throw new InvalidRequestException("Only draft exams can be published");
-        if("CLOSED".equals(status) && !"PUBLISHED".equals(row.status())) throw new InvalidRequestException("Only published exams can be closed");
+        if("PUBLISHED".equals(status)) {
+            if ("DRAFT".equals(row.status())) {
+                // Công bố từ DRAFT
+            } else if ("CLOSED".equals(row.status())) {
+                // Cho phép mở lại kỳ thi nếu chưa hết hạn
+                if (!Instant.now().isBefore(row.end())) {
+                    throw new InvalidRequestException("Kỳ thi đã qua thời gian kết thúc; hãy sửa gia hạn thời gian trước khi mở lại");
+                }
+            } else {
+                throw new InvalidRequestException("Chỉ có thể công bố từ bản nháp hoặc mở lại từ kỳ thi đã đóng");
+            }
+        } else if("CLOSED".equals(status)) {
+            if(!"PUBLISHED".equals(row.status())) throw new InvalidRequestException("Only published exams can be closed");
+        } else if("DRAFT".equals(status)) {
+            Integer attempts = jdbc.queryForObject("SELECT count(*) FROM exam_attempts WHERE exam_id=? AND status IN ('SUBMITTED', 'AUTO_SUBMITTED')", Integer.class, id);
+            if (attempts != null && attempts > 0) {
+                throw new InvalidRequestException("Không thể chuyển về bản nháp vì đã có sinh viên nộp bài thi");
+            }
+        } else {
+            throw new InvalidRequestException("Trạng thái không hợp lệ: " + status);
+        }
         jdbc.update("UPDATE exams SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,id);
         return getExam(id,a,false,true);
     }

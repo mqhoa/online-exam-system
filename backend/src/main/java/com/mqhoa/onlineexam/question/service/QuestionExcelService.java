@@ -9,8 +9,11 @@ import com.mqhoa.onlineexam.question.repository.QuestionReferenceRepository;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
@@ -29,12 +32,43 @@ public class QuestionExcelService {
     public int importWorkbook(long groupId, String username, MultipartFile file) {
         requireExcel(file);
         List<ImportRow> rows = readRows(file);
-        long userId=references.userId(username);
-        for(ImportRow row:rows){
-            try { questions.create(new CreateQuestionRequest(groupId,userId,row.content(),row.type(),row.options()),username); }
-            catch(RuntimeException ex){throw new InvalidRequestException("Dòng "+row.rowNumber()+": "+ex.getMessage());}
+        long userId = references.userId(username);
+
+        List<QuestionResponse> existing = questions.listByTeacherGroup(groupId, username);
+        Set<String> existingContents = existing.stream()
+                .map(q -> normalizeContent(q.content()))
+                .collect(Collectors.toCollection(HashSet::new));
+        Set<String> seenInFile = new HashSet<>();
+        int importedCount = 0;
+        int duplicateCount = 0;
+
+        for (ImportRow row : rows) {
+            String norm = normalizeContent(row.content());
+            if (!seenInFile.add(norm)) {
+                duplicateCount++;
+                continue;
+            }
+            if (existingContents.contains(norm)) {
+                duplicateCount++;
+                continue;
+            }
+            try {
+                questions.create(new CreateQuestionRequest(groupId, userId, row.content(), row.type(), row.options()), username);
+                existingContents.add(norm);
+                importedCount++;
+            } catch (RuntimeException ex) {
+                throw new InvalidRequestException("Dòng " + row.rowNumber() + ": " + ex.getMessage());
+            }
         }
-        return rows.size();
+        if (importedCount == 0 && duplicateCount > 0) {
+            throw new InvalidRequestException("Tất cả " + duplicateCount + " câu hỏi trong tệp đều đã tồn tại trong nhóm môn học.");
+        }
+        return importedCount;
+    }
+
+    private String normalizeContent(String s) {
+        if (s == null) return "";
+        return s.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
 
     @Transactional(readOnly=true)

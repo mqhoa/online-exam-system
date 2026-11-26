@@ -25,7 +25,7 @@ public class AiGenerationWorker {
     private final AiGenerationRepository jobs;private final ObjectMapper json;private final QuestionService questions;
     private final String apiKey;private final String model;private final RestClient rest;
     public AiGenerationWorker(AiGenerationRepository jobs,ObjectMapper json,QuestionService questions,
-            @Value("${app.ai.gemini-api-key:}") String apiKey,@Value("${app.ai.gemini-model:gemini-3.8-flash}") String model){this.jobs=jobs;this.json=json;this.questions=questions;this.apiKey=apiKey;this.model=model;var factory=new org.springframework.http.client.SimpleClientHttpRequestFactory();factory.setConnectTimeout(java.time.Duration.ofSeconds(15));factory.setReadTimeout(java.time.Duration.ofSeconds(120));this.rest=RestClient.builder().requestFactory(factory).build();}
+            @Value("${app.ai.gemini-api-key:}") String apiKey,@Value("${app.ai.gemini-model:gemini-3-flash-preview}") String model){this.jobs=jobs;this.json=json;this.questions=questions;this.apiKey=apiKey;this.model=model;var factory=new org.springframework.http.client.SimpleClientHttpRequestFactory();factory.setConnectTimeout(java.time.Duration.ofSeconds(15));factory.setReadTimeout(java.time.Duration.ofSeconds(120));this.rest=RestClient.builder().requestFactory(factory).build();}
 
     @Async
     public void generate(long jobId,Path pdf,String topic,int count,String difficulty){
@@ -39,9 +39,30 @@ public class AiGenerationWorker {
             String prompt="Tạo đúng "+count+" câu hỏi trắc nghiệm/câu trả lời ngắn từ nội dung tài liệu dưới đây. Chủ đề: "+topic+". Độ khó: "+difficulty+". " +
                     "Chỉ trả JSON hợp lệ dạng {\"questions\":[{\"content\":string,\"questionType\":\"SINGLE_CHOICE|MULTIPLE_CHOICE|SHORT_ANSWER\",\"explanation\":string,\"options\":[{\"content\":string,\"correct\":boolean}]}]}. " +
                     "SINGLE_CHOICE phải có ít nhất 2 options và đúng chính xác 1; MULTIPLE_CHOICE có ít nhất 3 options, ít nhất 2 đúng và ít nhất 1 sai; SHORT_ANSWER có 1-5 đáp án mẫu và tất cả correct=true. Không đưa đáp án vào nội dung câu hỏi. Tài liệu:\n"+text;
-            String body=rest.post().uri("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent")
-                    .header("x-goog-api-key",apiKey).body(Map.of("contents",List.of(Map.of("parts",List.of(Map.of("text",prompt)))),"generationConfig",Map.of("responseMimeType","application/json")))
-                    .retrieve().body(String.class);
+
+            List<String> candidateModels = new java.util.ArrayList<>();
+            candidateModels.add(model);
+            for (String fallback : List.of("gemini-3-flash-preview", "gemini-3.5-flash", "gemini-3.8-flash")) {
+                if (!candidateModels.contains(fallback)) candidateModels.add(fallback);
+            }
+
+            String body = null;
+            Exception lastError = null;
+            for (String currentModel : candidateModels) {
+                try {
+                    body = rest.post().uri("https://generativelanguage.googleapis.com/v1beta/models/" + currentModel + ":generateContent")
+                            .header("x-goog-api-key", apiKey)
+                            .body(Map.of("contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))), "generationConfig", Map.of("responseMimeType", "application/json")))
+                            .retrieve().body(String.class);
+                    if (body != null && !body.isBlank()) break;
+                } catch (Exception ex) {
+                    lastError = ex;
+                }
+            }
+            if (body == null) {
+                throw lastError != null ? lastError : new InvalidRequestException("Không thể nhận phản hồi từ các mô hình AI của Google");
+            }
+
             JsonNode root=json.readTree(body);String answer=root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText();
             List<GeneratedQuestion> generated=json.convertValue(json.readTree(answer).path("questions"),new TypeReference<List<GeneratedQuestion>>(){});
             if(generated.size()!=count)throw new InvalidRequestException("Gemini trả số lượng câu hỏi không đúng yêu cầu");
@@ -50,5 +71,15 @@ public class AiGenerationWorker {
         }catch(Exception e){jobs.fail(jobId,safeMessage(e));}
         finally{try{Files.deleteIfExists(pdf);}catch(Exception ignored){}}
     }
-    private String safeMessage(Exception e){String m=e.getMessage();if(m==null||m.isBlank())return "Không thể xử lý tài liệu AI";return m.length()>500?m.substring(0,500):m;}
+    private String safeMessage(Exception e){
+        String m=e.getMessage();
+        if(m==null||m.isBlank())return "Không thể xử lý tài liệu AI";
+        if(m.contains("503") || m.contains("high demand") || m.contains("UNAVAILABLE")) {
+            return "Máy chủ Google Gemini đang bị quá tải tạm thời (503 High Demand). Vui lòng thử lại sau vài giây.";
+        }
+        if(m.contains("429") || m.contains("RESOURCE_EXHAUSTED")) {
+            return "Đã đạt giới hạn lượt gọi API Gemini (429 Quota Exceeded). Vui lòng chờ 1 phút rồi thử lại.";
+        }
+        return m.length()>500?m.substring(0,500):m;
+    }
 }
