@@ -53,7 +53,7 @@ public class QuestionExcelService {
                 continue;
             }
             try {
-                questions.create(new CreateQuestionRequest(groupId, userId, row.content(), row.type(), row.options()), username);
+                questions.create(new CreateQuestionRequest(groupId, userId, row.content(), row.type(), row.options(), row.topic(), row.difficulty()), username);
                 existingContents.add(norm);
                 importedCount++;
             } catch (RuntimeException ex) {
@@ -78,6 +78,7 @@ public class QuestionExcelService {
             Sheet sheet=workbook.createSheet("Questions");writeHeader(sheet);
             for(int i=0;i<list.size();i++){
                 QuestionResponse q=list.get(i); Row row=sheet.createRow(i+1);row.createCell(0).setCellValue(q.content());row.createCell(1).setCellValue(q.questionType().name());
+                row.createCell(22).setCellValue(q.topic());row.createCell(23).setCellValue(q.difficulty());
                 for(int j=0;j<Math.min(OPTION_COUNT,q.options().size());j++){var option=q.options().get(j);row.createCell(2+j*2).setCellValue(option.content());row.createCell(3+j*2).setCellValue(option.correct());}
             }
             workbook.write(out);return out.toByteArray();
@@ -86,7 +87,7 @@ public class QuestionExcelService {
 
     public byte[] template(){
         try(Workbook workbook=new XSSFWorkbook();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-            Sheet sheet=workbook.createSheet("Questions");writeHeader(sheet);Row example=sheet.createRow(1);example.createCell(0).setCellValue("2 + 2 bằng bao nhiêu?");example.createCell(1).setCellValue("SINGLE_CHOICE");example.createCell(2).setCellValue("4");example.createCell(3).setCellValue(true);example.createCell(4).setCellValue("5");example.createCell(5).setCellValue(false);
+            Sheet sheet=workbook.createSheet("Questions");writeHeader(sheet);Row example=sheet.createRow(1);example.createCell(0).setCellValue("2 + 2 bằng bao nhiêu?");example.createCell(1).setCellValue("SINGLE_CHOICE");example.createCell(2).setCellValue("4");example.createCell(3).setCellValue(true);example.createCell(4).setCellValue("5");example.createCell(5).setCellValue(false);example.createCell(22).setCellValue("Số học cơ bản");example.createCell(23).setCellValue("EASY");
             workbook.write(out);return out.toByteArray();
         }catch(IOException ex){throw new IllegalStateException("Could not create Excel template",ex);}
     }
@@ -99,6 +100,9 @@ public class QuestionExcelService {
                 Row row=sheet.getRow(index);if(row==null)continue;String content=value(row,0,formatter).trim();String rawType=value(row,1,formatter).trim();
                 if(content.isBlank()&&rawType.isBlank())continue;
                 if(content.isBlank())throw new InvalidRequestException("Dòng "+(index+1)+": thiếu nội dung câu hỏi");
+                String topic=value(row,22,formatter).trim();if(topic.isBlank())topic="Chung";
+                String difficulty=value(row,23,formatter).trim().toUpperCase(Locale.ROOT);if(difficulty.isBlank())difficulty="MEDIUM";
+                if(!Set.of("EASY","MEDIUM","HARD").contains(difficulty))throw new InvalidRequestException("Dòng "+(index+1)+": độ khó phải là EASY, MEDIUM hoặc HARD");
                 QuestionType type;try{type=QuestionType.valueOf(rawType.trim().toUpperCase(Locale.ROOT).replace(' ','_'));}catch(Exception ex){throw new InvalidRequestException("Dòng "+(index+1)+": loại câu hỏi phải là SINGLE_CHOICE, MULTIPLE_CHOICE hoặc SHORT_ANSWER");}
                 List<QuestionOptionRequest> options=new ArrayList<>();
                 for(int option=0;option<OPTION_COUNT;option++){
@@ -108,7 +112,7 @@ public class QuestionExcelService {
                     options.add(new QuestionOptionRequest(text,isCorrect));
                 }
                 if(options.isEmpty())throw new InvalidRequestException("Dòng "+(index+1)+": cần ít nhất một đáp án");
-                parsed.add(new ImportRow(index+1,content,type,options));
+                parsed.add(new ImportRow(index+1,content,type,options,topic,difficulty));
             }
             if(parsed.isEmpty())throw new InvalidRequestException("Excel không có dòng câu hỏi nào");
             return parsed;
@@ -117,6 +121,6 @@ public class QuestionExcelService {
     private boolean parseCorrect(String value,int row){return switch(value.toLowerCase(Locale.ROOT)){case "true","1","yes","y","đúng","x"->true;case "false","0","no","n","sai",""->false;default->throw new InvalidRequestException("Dòng "+row+": cột đáp án đúng chỉ nhận true/false hoặc Đúng/Sai");};}
     private String value(Row row,int cell,DataFormatter formatter){Cell item=row.getCell(cell,Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);return item==null?"":formatter.formatCellValue(item);}
     private void requireExcel(MultipartFile file){if(file==null||file.isEmpty())throw new InvalidRequestException("Chưa chọn tệp Excel");String name=file.getOriginalFilename();if(name==null||!(name.toLowerCase(Locale.ROOT).endsWith(".xlsx")||name.toLowerCase(Locale.ROOT).endsWith(".xls")))throw new InvalidRequestException("Chỉ hỗ trợ tệp .xlsx hoặc .xls");}
-    private void writeHeader(Sheet sheet){Row header=sheet.createRow(0);header.createCell(0).setCellValue("Nội dung câu hỏi");header.createCell(1).setCellValue("Loại câu hỏi");for(int i=1;i<=OPTION_COUNT;i++){header.createCell(2+(i-1)*2).setCellValue("Đáp án "+i);header.createCell(3+(i-1)*2).setCellValue("Đúng "+i);}header.createCell(22).setCellValue("Ghi chú: SHORT_ANSWER coi mọi đáp án có nội dung là đáp án đúng.");sheet.createFreezePane(0,1);sheet.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0,0,0,21));for(int i=0;i<22;i++)sheet.setColumnWidth(i,i<2?26*256:16*256);}
-    private record ImportRow(int rowNumber,String content,QuestionType type,List<QuestionOptionRequest> options){}
+    private void writeHeader(Sheet sheet){Row header=sheet.createRow(0);header.createCell(0).setCellValue("Nội dung câu hỏi");header.createCell(1).setCellValue("Loại câu hỏi");for(int i=1;i<=OPTION_COUNT;i++){header.createCell(2+(i-1)*2).setCellValue("Đáp án "+i);header.createCell(3+(i-1)*2).setCellValue("Đúng "+i);}header.createCell(22).setCellValue("Chủ đề");header.createCell(23).setCellValue("Độ khó (EASY/MEDIUM/HARD)");header.createCell(24).setCellValue("Ghi chú: SHORT_ANSWER coi mọi đáp án có nội dung là đáp án đúng.");sheet.createFreezePane(0,1);sheet.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0,0,0,23));for(int i=0;i<24;i++)sheet.setColumnWidth(i,i<2?26*256:16*256);}
+    private record ImportRow(int rowNumber,String content,QuestionType type,List<QuestionOptionRequest> options,String topic,String difficulty){}
 }

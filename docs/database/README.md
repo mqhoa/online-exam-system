@@ -14,6 +14,7 @@ PostgreSQL 16 là nơi lưu tài khoản, danh mục, câu hỏi, kỳ thi, atte
 | V6 | Bảng đếm PIN sai và tạm khóa. |
 | V7 | Group/file metadata của AI job. |
 | V8 | Password reset token digest/expiry/used. |
+| V9 | Chủ đề câu hỏi, lớp áp dụng kỳ thi, cấu hình sinh đề, mã đề/câu theo mã, chính sách công bố đáp án và ngưỡng đạt. |
 
 ERD và quan hệ xem [system-design.md](../architecture/system-design.md#5-erd-đang-triển-khai).
 
@@ -32,6 +33,7 @@ ERD và quan hệ xem [system-design.md](../architecture/system-design.md#5-erd-
 - Một attempt/student/exam và một answer/attempt/question nhờ unique constraints.
 - `password_hash` lưu password BCrypt, không lưu password rõ; reset token chỉ lưu SHA-256 digest.
 - `exam_questions` nối đề với câu dùng lại, giữ thứ tự/điểm; câu đã dùng trong đề công bố không bị xóa.
+- `exam_variants` và `exam_variant_questions` lưu snapshot mã đề đã bốc; `exam_attempts.variant_id` cố định mã cho mỗi sinh viên.
 - `exam_answers` lưu text và `exam_answer_options` lưu lựa chọn; kết quả chính thức tính/lưu ở `exam_attempts`.
 - Timestamp lịch thi/deadline dùng `TIMESTAMPTZ`; frontend phải gửi/nhận ISO-8601.
 - Sinh viên và lớp là quan hệ nhiều-nhiều qua `student_classes`; nhóm teacher nhiều-nhiều qua `teacher_group_members`.

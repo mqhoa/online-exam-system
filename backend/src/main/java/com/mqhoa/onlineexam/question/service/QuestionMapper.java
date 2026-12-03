@@ -16,6 +16,6 @@ public class QuestionMapper {
                 .toList();
         return new QuestionResponse(question.getId(), question.getTeacherGroupId(), question.getCreatedBy(),
                 question.getContent(), question.getQuestionType(), question.getCreatedAt(),
-                question.getUpdatedAt(), optionResponses);
+                question.getUpdatedAt(), optionResponses, question.getTopic(), question.getDifficulty());
     }
 }

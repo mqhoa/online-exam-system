@@ -6,4 +6,4 @@ import java.util.List;
 
 public record QuestionResponse(Long id, Long teacherGroupId, Long createdBy, String content,
                                QuestionType questionType, Instant createdAt, Instant updatedAt,
-                               List<QuestionOptionResponse> options) {}
+                               List<QuestionOptionResponse> options, String topic, String difficulty) {}

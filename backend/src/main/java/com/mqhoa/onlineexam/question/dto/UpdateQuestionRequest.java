@@ -11,4 +11,6 @@ import java.util.List;
 public record UpdateQuestionRequest(
         @NotBlank @Size(max = 10000) String content,
         @NotNull QuestionType questionType,
-        @NotEmpty @Size(max = 100) List<@Valid QuestionOptionRequest> options) {}
+        @NotEmpty @Size(max = 100) List<@Valid QuestionOptionRequest> options,
+        @Size(max = 120) String topic,
+        String difficulty) {}

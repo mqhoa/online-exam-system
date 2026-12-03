@@ -58,8 +58,8 @@ Teacher phải thuộc group; admin được phép quản lý theo policy servic
 |---|---|---|
 | GET | `/api/questions?teacherGroupId={id}` | Câu hỏi trong group và options. |
 | GET | `/api/questions/{questionId}` | Chi tiết câu. |
-| POST | `/api/questions` | `{teacherGroupId,createdBy,content,questionType,options:[{content,correct}]}`; 201. `createdBy` hiện vẫn bắt buộc theo DTO legacy nhưng service lấy actor thực từ session; không dùng giá trị client để cấp quyền. |
-| PUT | `/api/questions/{questionId}` | Sửa câu; từ chối nếu câu thuộc đề PUBLISHED/CLOSED. |
+| POST | `/api/questions` | `{teacherGroupId,createdBy,content,questionType,options:[{content,correct}],topic,difficulty}`; `difficulty` là `EASY/MEDIUM/HARD`, `topic` mặc định `Chung`; 201. `createdBy` hiện vẫn bắt buộc theo DTO legacy nhưng service lấy actor thực từ session; không dùng giá trị client để cấp quyền. |
+| PUT | `/api/questions/{questionId}` | Sửa câu, chủ đề và độ khó; từ chối nếu câu thuộc đề PUBLISHED/CLOSED. |
 | DELETE | `/api/questions/{questionId}` | Xóa câu nếu không bị đề đã công bố khóa; 204. |
 | GET | `/api/questions/template` | Tải Excel mẫu `.xlsx`. |
 | POST | `/api/questions/import?teacherGroupId={id}` | Multipart `file`, `.xlsx/.xls`; lỗi một dòng làm rollback cả import. |
@@ -72,18 +72,22 @@ Question types: `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `SHORT_ANSWER`. Cấu trúc 
 | Method | Path | Quyền | Body / kết quả |
 |---|---|---|---|
 | GET | `/api/exams` | Auth | Student nhận kỳ đã publish còn hạn; teacher/admin nhận đề trong group phù hợp. Query tùy chọn `teacherGroupId`. |
-| POST | `/api/exams` | TEACHER/ADMIN | Tạo đề DRAFT, danh sách questionId/score, group, thời gian, duration, PIN; 201. |
+| POST | `/api/exams` | TEACHER/ADMIN | Tạo đề DRAFT; body có pool `questions`, `randomizationConfig` tùy chọn (`topics`, `questionCount`, `variantCount`, `matrix:{easy,medium,hard}`), `classId`, `answerReleasePolicy`, `passingScore10`, lịch, thời lượng và PIN; 201. |
 | GET | `/api/exams/{id}` | Auth | Teacher/admin xem đề quản lý; student DTO không có PIN/đáp án đúng. |
 | PUT | `/api/exams/{id}` | TEACHER/ADMIN | Chỉ cập nhật DRAFT. |
 | POST | `/api/exams/{id}/publish` | TEACHER/ADMIN | DRAFT → PUBLISHED. |
 | POST | `/api/exams/{id}/close` | TEACHER/ADMIN | PUBLISHED → CLOSED. |
 | POST | `/api/exams/{id}/attempts` | STUDENT | `{ "pin": "..." }`; tạo hoặc resume attempt; một attempt/user/exam. |
-| GET | `/api/attempts/{id}` | Auth + ownership/group policy | Trạng thái, deadline, đề không lộ answer key và đáp án đã lưu. |
+| GET | `/api/attempts/{id}` | Auth + ownership/group policy | Đang làm: đề và đáp án đã lưu; đã nộp: metadata, không trả câu hỏi/đáp án. |
 | PUT | `/api/attempts/{id}/answers/{questionId}` | Owner STUDENT | `{ "optionIds": [1], "answerText": null }`; upsert; trả 204. |
 | POST | `/api/attempts/{id}/submit` | Owner STUDENT | Chốt attempt và trả result; gọi lại không tạo kết quả mới. |
 | GET | `/api/attempts/{id}/result` | Owner / teacher group / admin | Kết quả attempt đã chốt. |
 | GET | `/api/attempts/mine` | STUDENT | Kết quả các bài đã submit của mình. |
 | GET | `/api/exams/{id}/results` | Teacher group / admin | Danh sách kết quả theo kỳ thi. |
+| GET | `/api/exams/{id}/report` | Teacher group / admin | Phổ điểm chuẩn hóa 0–10, đạt/trượt, sĩ số lớp, chưa nộp và bảng điểm. |
+| GET | `/api/classes/available-for-exams` | TEACHER/ADMIN | Lớp đang hoạt động có thể gán cho kỳ thi. |
+
+Khi công bố, mã đề được sinh và lưu cố định. Sinh viên được gán mã theo lượt làm ít nhất. `GET /api/attempts/{id}/result` chỉ trả `answerDetails` khi chính sách của kỳ thi cho phép; mặc định là `HIDDEN`.
 
 Mọi thời gian dạng ISO-8601 instant. Deadline server `min(started_at + duration, exam.end_time)`. Multiple choice chấm all-or-nothing; short answer so theo đáp án mẫu được normalize. Điểm tổng do backend tính.
 

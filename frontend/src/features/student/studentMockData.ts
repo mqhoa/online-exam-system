@@ -22,6 +22,7 @@ export interface StudentExam {
   isCompleted?: boolean
   score?: number
   attemptId?: number
+  examCode?: string
   deadline?: string
   questions?: StudentExamQuestion[]
   savedAnswers?: Array<{ questionId: number; optionIds: number[]; answerText: string | null }>

@@ -18,6 +18,7 @@ export function TeacherQuestionBank() {
   const [formType, setFormType] = useState<'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'SHORT_ANSWER'>('SINGLE_CHOICE')
   const [formGroupId, setFormGroupId] = useState(1)
   const [formDifficulty, setFormDifficulty] = useState<'Dễ' | 'Trung bình' | 'Khó'>('Trung bình')
+  const [formTopic, setFormTopic] = useState('Chung')
   const [formOptions, setFormOptions] = useState<Array<{ content: string; correct: boolean }>>([
     { content: '', correct: true },
     { content: '', correct: false },
@@ -43,16 +44,16 @@ export function TeacherQuestionBank() {
     Promise.all(groups.map(async (group) => {
       const response = await fetch(`/api/questions?teacherGroupId=${group.id}`, { credentials: 'include' })
       if (!response.ok) throw new Error('Không tải được ngân hàng câu hỏi')
-      return response.json() as Promise<Array<{ id: number; teacherGroupId: number; content: string; questionType: Question['questionType']; createdAt: string; options: QuestionOption[] }>>
+      return response.json() as Promise<Array<{ id: number; teacherGroupId: number; content: string; questionType: Question['questionType']; createdAt: string; options: QuestionOption[]; topic?: string; difficulty?: string }>>
     })).then((batches) => setQuestions(batches.flat().map((q) => ({ ...q,
       teacherGroupName: groups.find((g) => g.id === q.teacherGroupId)?.name ?? '',
-      difficulty: 'Trung bình', points: 0.5 }))))
+      topic: q.topic ?? 'Chung', difficulty: q.difficulty === 'EASY' ? 'Dễ' : q.difficulty === 'HARD' ? 'Khó' : 'Trung bình', points: 0.5 }))))
       .catch((error: unknown) => alert(error instanceof Error ? error.message : 'Không tải được câu hỏi'))
   }, [groups])
 
   async function refreshQuestions(){
-    const batches=await Promise.all(groups.map(async(group)=>{const response=await fetch(`/api/questions?teacherGroupId=${group.id}`,{credentials:'include'});if(!response.ok)throw new Error('Không tải được ngân hàng câu hỏi');return response.json() as Promise<Array<{id:number;teacherGroupId:number;content:string;questionType:Question['questionType'];createdAt:string;options:QuestionOption[]}>>}))
-    setQuestions(batches.flat().map((q)=>({...q,teacherGroupName:groups.find((g)=>g.id===q.teacherGroupId)?.name??'',difficulty:'Trung bình',points:0.5})))
+    const batches=await Promise.all(groups.map(async(group)=>{const response=await fetch(`/api/questions?teacherGroupId=${group.id}`,{credentials:'include'});if(!response.ok)throw new Error('Không tải được ngân hàng câu hỏi');return response.json() as Promise<Array<{id:number;teacherGroupId:number;content:string;questionType:Question['questionType'];createdAt:string;options:QuestionOption[];topic?:string;difficulty?:string}>>}))
+    setQuestions(batches.flat().map((q)=>({...q,teacherGroupName:groups.find((g)=>g.id===q.teacherGroupId)?.name??'',topic:q.topic??'Chung',difficulty:q.difficulty==='EASY'?'Dễ':q.difficulty==='HARD'?'Khó':'Trung bình',points:0.5})))
   }
 
   async function importExcel(file:File){
@@ -88,6 +89,7 @@ export function TeacherQuestionBank() {
     setFormType('SINGLE_CHOICE')
     setFormGroupId(1)
     setFormDifficulty('Trung bình')
+    setFormTopic('Chung')
     setFormOptions([
       { content: '', correct: true },
       { content: '', correct: false },
@@ -103,6 +105,7 @@ export function TeacherQuestionBank() {
     setFormType(q.questionType)
     setFormGroupId(q.teacherGroupId)
     setFormDifficulty(q.difficulty)
+    setFormTopic(q.topic ?? 'Chung')
     setFormOptions(q.options.map((o) => ({ content: o.content, correct: o.correct })))
     setIsModalOpen(true)
   }
@@ -159,7 +162,8 @@ export function TeacherQuestionBank() {
 
     const user = await authApi.getCurrentUser()
     if (!user) { alert('Phiên đăng nhập đã hết hạn'); return }
-    const payload = { content: formContent.trim(), questionType: formType,
+    const payload = { content: formContent.trim(), questionType: formType, topic: formTopic.trim() || 'Chung',
+      difficulty: formDifficulty === 'Dễ' ? 'EASY' : formDifficulty === 'Khó' ? 'HARD' : 'MEDIUM',
       options: validOptions.map((option) => ({ content: option.content, correct: option.correct })) }
     let saved: { id: number; options: QuestionOption[] }
     try {
@@ -187,6 +191,7 @@ export function TeacherQuestionBank() {
                 teacherGroupId: formGroupId,
                 teacherGroupName: group ? group.name : q.teacherGroupName,
                 difficulty: formDifficulty,
+                topic: formTopic.trim() || 'Chung',
                 options: saved.options,
               }
             : q
@@ -201,6 +206,7 @@ export function TeacherQuestionBank() {
         teacherGroupId: formGroupId,
         teacherGroupName: group ? group.name : 'Nhóm chung',
         difficulty: formDifficulty,
+        topic: formTopic.trim() || 'Chung',
         points: formType === 'SINGLE_CHOICE' ? 0.25 : 0.5,
         createdAt: new Date().toISOString(),
         options: saved.options,
@@ -461,7 +467,7 @@ export function TeacherQuestionBank() {
               </button>
             </div>
             <div className="modal-form">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 12 }}>
                 <div className="form-group">
                   <label>Nhóm môn học</label>
                   <select
@@ -504,6 +510,7 @@ export function TeacherQuestionBank() {
                     <option value="Khó">Khó</option>
                   </select>
                 </div>
+                <div className="form-group"><label>Chủ đề</label><input className="form-control" value={formTopic} maxLength={120} onChange={(e) => setFormTopic(e.target.value)} placeholder="VD: Đại số tuyến tính" /></div>
               </div>
 
               <div className="form-group">

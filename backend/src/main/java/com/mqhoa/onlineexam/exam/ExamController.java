@@ -47,4 +47,8 @@ public class ExamController {
     public List<ResultView> myResults(Authentication auth) { return service.myResults(auth); }
     @GetMapping("/exams/{id}/results")
     public List<ResultView> results(@PathVariable long id,Authentication auth) { return service.results(id,auth); }
+    @GetMapping("/exams/{id}/report")
+    public ExamReport report(@PathVariable long id,Authentication auth) { return service.report(id,auth); }
+    @GetMapping("/classes/available-for-exams")
+    public List<ClassView> classes(Authentication auth) { return service.classes(auth); }
 }

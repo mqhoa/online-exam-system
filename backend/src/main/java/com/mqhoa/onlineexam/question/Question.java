@@ -22,6 +22,12 @@ public class Question {
     @Column(name = "question_type", nullable = false, length = 30)
     private QuestionType questionType;
 
+    @Column(nullable = false, length = 120)
+    private String topic;
+
+    @Column(nullable = false, length = 20)
+    private String difficulty;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -30,20 +36,24 @@ public class Question {
 
     protected Question() {}
 
-    public static Question create(Long teacherGroupId, Long createdBy, String content, QuestionType questionType) {
+    public static Question create(Long teacherGroupId, Long createdBy, String content, QuestionType questionType, String topic, String difficulty) {
         Question question = new Question();
         question.teacherGroupId = teacherGroupId;
         question.createdBy = createdBy;
         question.content = content;
         question.questionType = questionType;
+        question.topic = topic;
+        question.difficulty = difficulty;
         question.createdAt = Instant.now();
         question.updatedAt = question.createdAt;
         return question;
     }
 
-    public void update(String content, QuestionType questionType) {
+    public void update(String content, QuestionType questionType, String topic, String difficulty) {
         this.content = content;
         this.questionType = questionType;
+        this.topic = topic;
+        this.difficulty = difficulty;
         this.updatedAt = Instant.now();
     }
 
@@ -52,6 +62,8 @@ public class Question {
     public Long getCreatedBy() { return createdBy; }
     public String getContent() { return content; }
     public QuestionType getQuestionType() { return questionType; }
+    public String getTopic() { return topic; }
+    public String getDifficulty() { return difficulty; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

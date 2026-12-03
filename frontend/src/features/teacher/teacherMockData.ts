@@ -14,6 +14,7 @@ export interface Question {
   options: QuestionOption[]
   createdAt: string
   difficulty: 'Dễ' | 'Trung bình' | 'Khó'
+  topic?: string
   points: number
 }
 

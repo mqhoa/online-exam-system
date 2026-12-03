@@ -72,7 +72,7 @@ public class QuestionService {
         }
         if (!references.canManageGroup(username, request.teacherGroupId())) throw new ForbiddenOperationException("Teacher is not assigned to this group");
         Question question = questions.save(Question.create(request.teacherGroupId(), references.userId(username),
-                request.content().trim(), request.questionType()));
+                request.content().trim(), request.questionType(), normalizeTopic(request.topic()), normalizeDifficulty(request.difficulty())));
         List<QuestionOption> savedOptions = options.saveAll(toEntities(question.getId(), request.options()));
         return mapper.toResponse(question, savedOptions);
     }
@@ -83,7 +83,7 @@ public class QuestionService {
         Question question = getQuestion(questionId);
         if (!references.canManageGroup(username, question.getTeacherGroupId())) throw new ForbiddenOperationException("You cannot update this question");
         if (references.isLockedByPublishedExam(questionId)) throw new InvalidRequestException("A question used by a published or closed exam cannot be changed");
-        question.update(request.content().trim(), request.questionType());
+        question.update(request.content().trim(), request.questionType(), normalizeTopic(request.topic()), normalizeDifficulty(request.difficulty()));
         questions.save(question);
 
         List<QuestionOption> previousOptions = options.findByQuestionIdOrderByPositionAsc(questionId);
@@ -146,6 +146,13 @@ public class QuestionService {
                 }
             }
         }
+    }
+
+    private String normalizeTopic(String topic) { return topic == null || topic.isBlank() ? "Chung" : topic.trim(); }
+    private String normalizeDifficulty(String difficulty) {
+        String value = difficulty == null || difficulty.isBlank() ? "MEDIUM" : difficulty.trim().toUpperCase(Locale.ROOT);
+        if (!Set.of("EASY", "MEDIUM", "HARD").contains(value)) throw new InvalidRequestException("Difficulty must be EASY, MEDIUM, or HARD");
+        return value;
     }
 
     public void validateImportedQuestion(String content,QuestionType type,List<QuestionOptionRequest> options){

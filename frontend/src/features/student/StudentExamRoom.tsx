@@ -23,6 +23,11 @@ export interface ExamSubmissionResult {
   totalScore: number
   timeTaken: string
   isAutoSubmitted: boolean
+  scoreOutOf10?: number
+  passingScore10?: number
+  passed?: boolean
+  answerDetailsVisible?: boolean
+  answerDetails?: Array<{ questionId:number; questionContent:string; selectedOptions:string[]; correctOptions:string[]; answerText:string|null; correct:boolean; score:number; maxScore:number }>
 }
 
 type StudentExamRoomProps = {
@@ -91,7 +96,9 @@ export function StudentExamRoom({ exam, onFinishExam, onExit }: StudentExamRoomP
       onFinishExam({ examTitle: result.examTitle, subjectName: exam.subjectName,
         totalQuestions: questions.length, answeredCount: questions.filter(isQuestionAnswered).length,
         score: result.score, totalScore: result.totalScore, timeTaken: '',
-        isAutoSubmitted: result.status === 'AUTO_SUBMITTED' || auto })
+        isAutoSubmitted: result.status === 'AUTO_SUBMITTED' || auto, scoreOutOf10: result.scoreOutOf10,
+        passingScore10: result.passingScore10, passed: result.passed,
+        answerDetailsVisible: result.answerDetailsVisible, answerDetails: result.answerDetails })
     } catch (error) {
       submitStarted.current = false
       setSubmitError(error instanceof Error ? error.message : 'Nộp bài thất bại. Hãy thử lại khi có mạng.')
@@ -212,6 +219,7 @@ export function StudentExamRoom({ exam, onFinishExam, onExit }: StudentExamRoomP
           </span>
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#2d3748' }}>
             {exam.title}
+            {exam.examCode && <small style={{display:'block',color:'#64748b'}}>Mã đề: {exam.examCode}</small>}
           </h2>
           <span style={{ fontSize: 12, color: '#718096' }}>
             💾 Trạng thái: <strong style={{ color: saveError ? '#c53030' : '#28a745' }}>{saveError ? 'Chưa đồng bộ, sẽ thử lại khi có mạng' : `Đã gửi ${saveCounter} lần lưu`}</strong>

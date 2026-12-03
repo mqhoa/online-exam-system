@@ -14,4 +14,10 @@ public record CreateQuestionRequest(
         @Positive @NotNull Long createdBy,
         @NotBlank @Size(max = 10000) String content,
         @NotNull QuestionType questionType,
-        @NotEmpty @Size(max = 100) List<@Valid QuestionOptionRequest> options) {}
+        @NotEmpty @Size(max = 100) List<@Valid QuestionOptionRequest> options,
+        @Size(max = 120) String topic,
+        String difficulty) {
+    public CreateQuestionRequest(Long teacherGroupId, Long createdBy, String content, QuestionType questionType, List<QuestionOptionRequest> options) {
+        this(teacherGroupId, createdBy, content, questionType, options, "Chung", "MEDIUM");
+    }
+}

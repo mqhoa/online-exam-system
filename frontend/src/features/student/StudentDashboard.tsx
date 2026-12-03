@@ -48,8 +48,10 @@ export function StudentDashboard({
         localStorage.removeItem('online_exam_current_attempt')
         examApi.result(attempt.id).then((result) => setLatestResult({ examTitle: result.examTitle,
           subjectName: 'Kỳ thi trực tuyến', totalQuestions: attempt.exam.questions.length,
-          answeredCount: attempt.answers.length, score: result.score, totalScore: result.totalScore,
-          timeTaken: '', isAutoSubmitted: result.status === 'AUTO_SUBMITTED' }))
+          answeredCount: attempt.answeredCount, score: result.score, totalScore: result.totalScore,
+          timeTaken: '', isAutoSubmitted: result.status === 'AUTO_SUBMITTED', scoreOutOf10: result.scoreOutOf10,
+          passingScore10: result.passingScore10, passed: result.passed,
+          answerDetailsVisible: result.answerDetailsVisible, answerDetails: result.answerDetails }))
         return
       }
       setActiveExam(fromAttempt(attempt))
@@ -293,7 +295,7 @@ export function StudentDashboard({
 
 function fromAttempt(attempt: AttemptView): StudentExam {
   const exam = attempt.exam
-  return { id: exam.id, attemptId: attempt.id, deadline: attempt.deadline, title: exam.title,
+  return { id: exam.id, attemptId: attempt.id, deadline: attempt.deadline, examCode: attempt.examCode, title: exam.title,
     subjectCode: `GROUP-${exam.teacherGroupId}`, subjectName: 'Kỳ thi trực tuyến',
     durationMinutes: exam.durationMinutes, totalQuestions: exam.totalQuestionCount,
     totalPoints: exam.totalPoints, startTime: exam.startTime,

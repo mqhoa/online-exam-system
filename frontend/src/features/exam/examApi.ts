@@ -1,9 +1,14 @@
 export type QuestionType = 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'SHORT_ANSWER'
 export type ExamQuestion = { id: number; position: number; content: string; questionType: QuestionType; score: number; options: { id: number; content: string; position: number }[] }
-export type ExamView = { id: number; teacherGroupId: number; title: string; description: string | null; startTime: string; endTime: string; durationMinutes: number; status: 'DRAFT' | 'PUBLISHED' | 'CLOSED'; pin: string | null; totalQuestionCount: number; totalPoints: number; questions: ExamQuestion[] }
+export type DifficultyMatrix = { easy: number; medium: number; hard: number }
+export type RandomizationConfig = { topics: string[]; questionCount: number; variantCount: number; matrix: DifficultyMatrix }
+export type ExamView = { id: number; teacherGroupId: number; title: string; description: string | null; startTime: string; endTime: string; durationMinutes: number; status: 'DRAFT' | 'PUBLISHED' | 'CLOSED'; pin: string | null; totalQuestionCount: number; totalPoints: number; questions: ExamQuestion[]; randomizationConfig: RandomizationConfig | null; answerReleasePolicy: 'HIDDEN' | 'AFTER_EXAM_END' | 'IMMEDIATELY_AFTER_SUBMISSION'; classId: number | null; passingScore10: number }
 export type SavedAnswer = { questionId: number; optionIds: number[]; answerText: string | null }
-export type AttemptView = { id: number; examId: number; deadline: string; status: 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_SUBMITTED'; exam: ExamView; answers: SavedAnswer[] }
-export type ResultView = { attemptId: number; examId: number; examTitle: string; studentId: number; studentUsername: string; studentName: string; status: string; submittedAt: string | null; score: number; totalScore: number }
+export type AttemptView = { id: number; examId: number; deadline: string; status: 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_SUBMITTED'; examCode: string; answeredCount: number; exam: ExamView; answers: SavedAnswer[] }
+export type AnswerReview = { questionId: number; questionContent: string; selectedOptions: string[]; correctOptions: string[]; answerText: string | null; correct: boolean; score: number; maxScore: number }
+export type ResultView = { attemptId: number; examId: number; examTitle: string; studentId: number; studentUsername: string; studentName: string; status: string; submittedAt: string | null; score: number; totalScore: number; scoreOutOf10: number; passingScore10: number; passed: boolean; answerDetailsVisible: boolean; answerDetails: AnswerReview[] }
+export type ExamReport = { examId: number; examTitle: string; enrolledCount: number; submittedCount: number; notSubmittedCount: number; passedCount: number; failedCount: number; passRatePercent: number; averageScore10: number; scoreDistribution: { label: string; count: number }[]; results: ResultView[] }
+export type ClassView = { id: number; code: string; name: string }
 export type TeacherGroup = { id: number; name: string; subjectCode: string; subjectName: string; memberCount:number; questionCount:number; examCount:number; enabled:boolean }
 
 const base = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
@@ -42,4 +47,6 @@ export const examApi = {
   myResults: () => request<ResultView[]>('/attempts/mine'),
   groups: () => request<TeacherGroup[]>('/teacher-groups'),
   results: (examId: number) => request<ResultView[]>(`/exams/${examId}/results`),
+  report: (examId: number) => request<ExamReport>(`/exams/${examId}/report`),
+  classes: () => request<ClassView[]>('/classes/available-for-exams'),
 }

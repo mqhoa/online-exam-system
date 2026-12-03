@@ -1,6 +1,6 @@
 # Bộ tài liệu dự án Online Exam System
 
-Tài liệu này mô tả **trạng thái mã nguồn hiện tại**, không coi các ý tưởng trong kế hoạch ban đầu là chức năng đã hoàn thành. Cập nhật lần cuối: 11/11/2026.
+Tài liệu này mô tả **trạng thái mã nguồn hiện tại**, không coi các ý tưởng trong kế hoạch ban đầu là chức năng đã hoàn thành. Cập nhật lần cuối: 01/12/2026.
 
 ## Đọc theo mục đích
 
@@ -12,6 +12,7 @@ Tài liệu này mô tả **trạng thái mã nguồn hiện tại**, không coi
 | Tìm code: package, file, trách nhiệm và hàm xử lý | [implementation/code-map.md](implementation/code-map.md) |
 | Tìm đặc tả Excel và AI PDF | [api/import-and-ai.md](api/import-and-ai.md) |
 | Xem mô hình dữ liệu và chính sách migration | [database/README.md](database/README.md) |
+| Sinh mã đề, ẩn/hiện đáp án và báo cáo kỳ thi | [architecture/exam-randomization-results.md](architecture/exam-randomization-results.md) |
 | Xem đặc tả nghiệp vụ gốc/phạm vi dự kiến | [diagrams/plan.md](diagrams/plan.md) |
 
 ## Quy ước trạng thái

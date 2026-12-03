@@ -74,9 +74,9 @@ sequenceDiagram
   T->>FE: Soạn câu hỏi / import Excel
   FE->>API: CRUD questions hoặc multipart Excel
   API->>DB: Validate quyền group; ghi questions/options
-  T->>FE: Tạo DRAFT, chọn câu/điểm và publish
+  T->>FE: Tạo DRAFT, chọn pool và cấu hình mã đề/chủ đề/ma trận
   FE->>API: POST /api/exams, POST /{id}/publish
-  API->>DB: Ghi exams + exam_questions; khóa nội dung đã publish
+  API->>DB: Ghi exams + pool exam_questions; công bố sinh exam_variants bất biến
   S->>FE: Chọn kỳ thi, nhập PIN
   FE->>API: POST /api/exams/{id}/attempts
   API->>DB: Kiểm tra role/time/PIN; tạo hoặc resume unique attempt
@@ -140,9 +140,13 @@ erDiagram
   USERS ||--o{ QUESTIONS : creates
   QUESTIONS ||--|{ OPTIONS : has
   TEACHER_GROUPS ||--o{ EXAMS : schedules
+  CLASSES o|--o{ EXAMS : targets
   USERS ||--o{ EXAMS : creates
   EXAMS ||--|{ EXAM_QUESTIONS : selects
   QUESTIONS ||--o{ EXAM_QUESTIONS : reused_in
+  EXAMS ||--|{ EXAM_VARIANTS : publishes
+  EXAM_VARIANTS ||--|{ EXAM_VARIANT_QUESTIONS : contains
+  QUESTIONS ||--o{ EXAM_VARIANT_QUESTIONS : picked
   EXAMS ||--o{ EXAM_ATTEMPTS : receives
   USERS ||--o{ EXAM_ATTEMPTS : takes
   EXAM_ATTEMPTS ||--o{ EXAM_ANSWERS : stores
@@ -165,6 +169,7 @@ erDiagram
 | `classes`, `student_classes` | Danh mục lớp và quan hệ nhiều-nhiều sinh viên/lớp. |
 | `questions`, `options` | Ngân hàng độc lập với kỳ thi; option có `is_correct`, thứ tự. API student không trả cờ đúng. |
 | `exams`, `exam_questions` | Metadata đề và câu dùng lại qua bảng nối; lưu thứ tự và điểm. |
+| `exam_variants`, `exam_variant_questions` | Mã đề được sinh khi công bố và danh sách câu/điểm theo từng mã. |
 | `exam_attempts` | Một lần làm cho user/exam; lưu deadline, status, submitted time, total score. |
 | `exam_answers`, `exam_answer_options` | Đáp án text và lựa chọn; unique answer per question/attempt. |
 | `exam_pin_attempts` | Đếm PIN sai và mốc khóa tạm theo student/exam. |

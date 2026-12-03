@@ -6,7 +6,7 @@ type StudentExamResultProps = {
 }
 
 export function StudentExamResult({ result, onBackToExamList }: StudentExamResultProps) {
-  const isPassed = result.score >= 5.0
+  const isPassed = result.passed ?? (result.totalScore ? result.score / result.totalScore * 10 >= (result.passingScore10 ?? 5) : false)
 
   return (
     <div className="student-portal-page" style={{ maxWidth: 680, margin: '20px auto' }}>
@@ -62,10 +62,10 @@ export function StudentExamResult({ result, onBackToExamList }: StudentExamResul
             KẾT QUẢ ĐIỂM SỐ
           </span>
           <div style={{ fontSize: 44, fontWeight: 900, color: isPassed ? '#28a745' : '#e53e3e', margin: '6px 0' }}>
-            {result.score.toFixed(1)} <span style={{ fontSize: 20, color: '#718096' }}>/ {result.totalScore}</span>
+            {(result.scoreOutOf10 ?? (result.totalScore ? result.score / result.totalScore * 10 : 0)).toFixed(1)} <span style={{ fontSize: 20, color: '#718096' }}>/ 10</span>
           </div>
           <span style={{ fontSize: 13, color: isPassed ? '#22543d' : '#742a2a', fontWeight: 600 }}>
-            {isPassed ? '🎉 Đạt yêu cầu bài thi' : 'Chưa đạt yêu cầu (Dưới 5.0)'}
+            {isPassed ? '🎉 Đạt yêu cầu bài thi' : `Chưa đạt yêu cầu (ngưỡng ${result.passingScore10 ?? 5}/10)`}
           </span>
         </div>
 
@@ -98,6 +98,13 @@ export function StudentExamResult({ result, onBackToExamList }: StudentExamResul
             <strong>Tự động trên máy chủ</strong>
           </div>
         </div>
+
+        {result.answerDetailsVisible && result.answerDetails?.length ? <div style={{textAlign:'left',margin:'8px auto 24px',maxWidth:620}}><h3>Đáp án chi tiết</h3>
+          {result.answerDetails.map((answer,index)=><article key={answer.questionId} style={{padding:12,marginBottom:8,border:'1px solid #e2e8f0',borderRadius:8}}>
+            <strong>{index+1}. {answer.questionContent}</strong><p>Bạn chọn/nhập: {answer.selectedOptions.join(', ') || answer.answerText || 'Chưa trả lời'}</p>
+            <p>Đáp án: {answer.correctOptions.join(', ') || '—'} · {answer.correct?'Đúng':'Chưa đúng'} ({answer.score}/{answer.maxScore})</p>
+          </article>)}
+        </div> : <p style={{color:'#64748b'}}>Đáp án chi tiết đang được ẩn theo chính sách của kỳ thi.</p>}
 
         <button
           type="button"
